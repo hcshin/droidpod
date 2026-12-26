@@ -137,9 +137,9 @@ final class Prefs {
         return redactPairingCode(s);
     }
 
+    /** Tailnet-only build: Public Funnel is disabled and always resolves to {@link #MODE_TAILNET}. */
     public static String networkMode(Context ctx) {
-        String mode = ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getString(KEY_NETWORK_MODE, MODE_FUNNEL);
-        return MODE_TAILNET.equals(mode) ? MODE_TAILNET : MODE_FUNNEL;
+        return MODE_TAILNET;
     }
 
     static BrowserSessionManager.Saved browser(Context ctx) {
@@ -253,7 +253,7 @@ final class Prefs {
     }
 
     static boolean updateChecksEnabled(Context ctx) {
-        return ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getBoolean(KEY_UPDATE_CHECKS, true);
+        return ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getBoolean(KEY_UPDATE_CHECKS, false);
     }
 
     static void setUpdateChecks(Context ctx, boolean enabled) {
@@ -262,7 +262,7 @@ final class Prefs {
     }
 
     static boolean agentUpdatesEnabled(Context ctx) {
-        return ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getBoolean(KEY_AGENT_UPDATES, true);
+        return ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getBoolean(KEY_AGENT_UPDATES, false);
     }
 
     /** Only the app's own screen calls this, so no client can give itself the right. */

@@ -806,12 +806,12 @@ public class MainActivity extends Activity {
         modeRow.setBackground(mbg);
 
         modeFunnelSeg = modeSegment(getString(R.string.mode_public_funnel));
-        modeFunnelSeg.setOnClickListener(v -> switchMode(Prefs.MODE_FUNNEL));
+        modeFunnelSeg.setVisibility(View.GONE);
         modeTailnetSeg = modeSegment(getString(R.string.mode_tailnet_only));
         modeTailnetSeg.setOnClickListener(v -> switchMode(Prefs.MODE_TAILNET));
         modeRow.addView(modeFunnelSeg, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
         LinearLayout.LayoutParams mlp = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
-        mlp.leftMargin = dp(4);
+        mlp.leftMargin = 0;
         modeRow.addView(modeTailnetSeg, mlp);
         netCard.addView(modeRow, topMargin(12));
 

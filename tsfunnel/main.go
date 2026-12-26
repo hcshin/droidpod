@@ -59,17 +59,14 @@ const (
 	modeTailnet = "tailnet" // devices of the user's tailnet only
 )
 
-// parseMode reads TS_MODE. An empty value means Funnel, the default; anything
-// unknown is an error rather than a guess, since guessing wrong could publish
-// a server its owner meant to keep private.
+// parseMode reads TS_MODE. This build enforces Tailnet-only mode; an empty
+// value selects tailnet and anything else (including "funnel") is rejected.
 func parseMode(raw string) (string, error) {
 	switch strings.ToLower(strings.TrimSpace(raw)) {
-	case "", modeFunnel:
-		return modeFunnel, nil
-	case modeTailnet:
+	case "", modeTailnet:
 		return modeTailnet, nil
 	}
-	return "", fmt.Errorf("TS_MODE must be %q or %q, got %q", modeFunnel, modeTailnet, raw)
+	return "", fmt.Errorf("TS_MODE must be %q (Public Funnel is disabled in this build), got %q", modeTailnet, raw)
 }
 
 type App struct {
@@ -460,7 +457,7 @@ func main() {
 	emit("MODE=%s", mode)
 
 	app := newApp(stateDir, localRPC, localSecret)
-	app.funnelMode = mode == modeFunnel
+	app.funnelMode = false
 	// The app passes the persisted kill-switch state, so a restart of this
 	// process never silently resumes a paused server.
 	epoch, _ := strconv.ParseInt(os.Getenv("DROIDPOD_PAUSE_EPOCH"), 10, 64)
@@ -508,11 +505,8 @@ func main() {
 		log.Fatalf("tsnet.LocalClient failed: %v", err)
 	}
 
-	app.takeTailnetOnly = mode == modeTailnet
+	app.takeTailnetOnly = true
 	app.takeStatus = lc.Status
-	if mode == modeFunnel {
-		app.takeSTUN = "stun:stun.cloudflare.com:3478"
-	}
 	app.net.setRebind(func(ctx context.Context) error {
 		return triggerLocalRebind(ctx, lc)
 	})
@@ -526,12 +520,7 @@ func main() {
 		return tailnetPeerAddrs(st, host)
 	})
 
-	var ln net.Listener
-	if mode == modeTailnet {
-		ln = listenTailnet(srv, lc)
-	} else {
-		ln = listenFunnel(srv, lc)
-	}
+	ln := listenTailnet(srv, lc)
 	defer ln.Close()
 
 	serveErr := make(chan error, 2)
@@ -566,41 +555,11 @@ func main() {
 	// does not stall on ACME, and so the app can show progress meanwhile.
 	go func() {
 		warmCert(lc, dnsName, app.net.certWakeCh())
-		if mode == modeTailnet {
-			emit("READY Tailnet-only listening on %s/mcp", app.publicBase)
-		} else {
-			emit("READY Funnel listening on %s/mcp", app.publicBase)
-		}
+		emit("READY Tailnet-only listening on %s/mcp", app.publicBase)
 	}()
 
 	if err := <-serveErr; err != nil {
 		log.Fatalf("http.Serve failed: %v", err)
-	}
-}
-
-// listenFunnel blocks until the Funnel listener is up. Funnel being disabled
-// for the tailnet is a state the user fixes in the Tailscale admin console,
-// so it is reported (FUNNEL_ERROR / FUNNEL_HELP_URL) and retried in place
-// instead of exiting, which would tear the tsnet node down every few seconds.
-func listenFunnel(srv *tsnet.Server, lc *local.Client) net.Listener {
-	lastMsg := ""
-	cfg := publicTLSConfig(lc.GetCertificate)
-	for {
-		ln, err := srv.ListenFunnel("tcp", ":443", tsnet.FunnelTLSConfig(cfg))
-		if err == nil {
-			emit("FUNNEL_LISTENING")
-			return ln
-		}
-		if msg := err.Error(); msg != lastMsg {
-			lastMsg = msg
-			emit("FUNNEL_ERROR=%s", msg)
-			ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
-			if resp, qerr := lc.QueryFeature(ctx, "funnel"); qerr == nil && resp != nil && resp.URL != "" {
-				emit("FUNNEL_HELP_URL=%s", resp.URL)
-			}
-			cancel()
-		}
-		time.Sleep(5 * time.Second)
 	}
 }
 

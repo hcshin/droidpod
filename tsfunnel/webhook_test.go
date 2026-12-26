@@ -611,10 +611,7 @@ func TestWebhookQueueIsBounded(t *testing.T) {
 
 func TestParseMode(t *testing.T) {
 	for raw, want := range map[string]string{
-		"":          modeFunnel,
-		"funnel":    modeFunnel,
-		"Funnel":    modeFunnel,
-		" funnel\n": modeFunnel,
+		"":          modeTailnet,
 		"tailnet":   modeTailnet,
 		"TAILNET":   modeTailnet,
 		" tailnet ": modeTailnet,
@@ -623,7 +620,7 @@ func TestParseMode(t *testing.T) {
 			t.Errorf("parseMode(%q) = %q, %v; want %q", raw, got, err, want)
 		}
 	}
-	for _, raw := range []string{"public", "private", "tailnet-only", "funnel,tailnet", "1", "true", "off"} {
+	for _, raw := range []string{"funnel", "Funnel", " funnel\n", "public", "private", "tailnet-only", "funnel,tailnet", "1", "true", "off"} {
 		if got, err := parseMode(raw); err == nil {
 			t.Errorf("parseMode(%q) = %q, want an error", raw, got)
 		} else if !strings.Contains(err.Error(), "TS_MODE") {

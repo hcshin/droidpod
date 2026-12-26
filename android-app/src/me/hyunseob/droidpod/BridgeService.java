@@ -114,23 +114,15 @@ public class BridgeService extends Service {
     }
 
     /**
-     * Switches between Public Funnel and Tailnet Only. The preference is read
-     * on every launch of tsfunnel, so the restart is what applies it.
+     * Tailnet-only build: Public Funnel is disabled, so network mode is always
+     * pinned to {@link Prefs#MODE_TAILNET}.
      */
     public static void setNetworkMode(Context ctx, String mode) {
         Context app = ctx.getApplicationContext();
-        String want = Prefs.MODE_TAILNET.equals(mode) ? Prefs.MODE_TAILNET : Prefs.MODE_FUNNEL;
-        if (want.equals(Prefs.networkMode(app))) return;
+        String want = Prefs.MODE_TAILNET;
         app.getSharedPreferences(Prefs.PREFS, MODE_PRIVATE).edit().putString(Prefs.KEY_NETWORK_MODE, want).commit();
         Log.i(TAG, "network_mode=" + want);
-        BridgeService svc = instance;
-        if (svc != null) {
-            BridgeState.update(bs -> bs.funnelReady = false);
-            svc.updateStatus(svc.getString(Prefs.MODE_TAILNET.equals(want)
-                    ? R.string.status_switching_tailnet
-                    : R.string.status_switching_funnel));
-            svc.supervisor.restartTsProcess();
-        } else {
+        if (instance == null) {
             ensureStarted(app);
         }
     }
